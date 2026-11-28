@@ -8,6 +8,7 @@ export interface MarkdownBlock {
   segments: InlineSegment[];
 }
 
+/** Splits inline bold (`**text**`) and italic (`*text*`) spans into safe typed segments. */
 export function parseInlineMarkdown(text: string): InlineSegment[] {
   const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   const segments: InlineSegment[] = [];
@@ -26,6 +27,7 @@ export function parseInlineMarkdown(text: string): InlineSegment[] {
   return segments;
 }
 
+/** Parses plain assistant text into headings, bullet items, paragraphs, and blank spacers without raw HTML. */
 export function parseMarkdownBlocks(text: string): MarkdownBlock[] {
   return text.split('\n').map((rawLine): MarkdownBlock => {
     const line = rawLine.trim();

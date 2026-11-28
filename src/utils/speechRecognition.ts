@@ -36,6 +36,7 @@ export interface SpeechRecognitionLike {
 
 export type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
 
+/** Maps Web Speech API error codes to actionable user-facing guidance. */
 export function formatSpeechErrorNotice(errorCode: string): string {
   if (errorCode === 'not-allowed' || errorCode === 'service-not-allowed') {
     return 'Microphone access was blocked. Allow microphone permission in your browser or type your symptoms directly below.';
@@ -52,6 +53,7 @@ export function formatSpeechErrorNotice(errorCode: string): string {
   return `Voice capture stopped (${errorCode}). You can edit or finish typing your symptom note below.`;
 }
 
+/** Splits a Web Speech API result event into committed final text and live interim text. */
 export function extractSpeechChunks(event: SpeechRecognitionEventLike): {
   finalText: string;
   interimText: string;
@@ -73,6 +75,7 @@ export function extractSpeechChunks(event: SpeechRecognitionEventLike): {
   };
 }
 
+/** Joins existing transcript text with a new recognized phrase using normalized spacing. */
 export function mergeTranscriptText(existing: string, addition: string): string {
   const base = existing.trim();
   const next = addition.trim();

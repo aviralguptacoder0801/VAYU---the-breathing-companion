@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { Check, Wind } from 'lucide-react';
+import { useState } from 'react';
 import { INDOOR_HACKS } from '../data/presets';
+import type { AirQualityData, HackCategory } from '../types';
 import { calculateCadrRecommendation } from '../utils/airQuality';
 import { FilterGroup } from './FilterGroup';
-import type { AirQualityData, HackCategory } from '../types';
 
 interface IndoorHacksViewProps {
   airQuality: AirQualityData;
@@ -40,7 +40,8 @@ export function IndoorHacksView({
           Indoor Air Quality Hacks
         </h1>
         <p className="text-sm text-slate-600 mt-1 max-w-2xl">
-          Practical, evidence-backed filtration, draft-sealing, and low-smoke cooking protocols that turn your home into a clean-air refuge during severe winter smog.
+          Practical, evidence-backed filtration, draft-sealing, and low-smoke cooking protocols that
+          turn your home into a clean-air refuge during severe winter smog.
         </p>
       </div>
 
@@ -56,7 +57,7 @@ export function IndoorHacksView({
               className="w-full h-full object-cover"
             />
           ) : (
-            <div className="w-full h-full flex flex-col items-center justify-center p-8 text-slate-500 bg-gradient-to-br from-slate-100 to-teal-50">
+            <div className="w-full h-full flex flex-col items-center justify-center p-8 text-slate-600 bg-gradient-to-br from-slate-100 to-teal-50">
               <Wind className="w-10 h-10 text-teal-700 mb-3" aria-hidden="true" />
               <span className="text-sm font-medium text-slate-800">Indoor Clean-Air Sanctuary</span>
             </div>
@@ -64,7 +65,8 @@ export function IndoorHacksView({
           <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/85 via-slate-950/45 to-transparent p-5 text-white">
             <p className="text-xs font-medium text-teal-200">Clean-air sanctuary principle</p>
             <p className="text-sm font-medium leading-snug mt-1">
-              Filtering one closed sleeping room cleanly beats running an undersized purifier in an open hallway.
+              Filtering one closed sleeping room cleanly beats running an undersized purifier in an
+              open hallway.
             </p>
           </div>
         </div>
@@ -78,12 +80,13 @@ export function IndoorHacksView({
               <h2 className="text-lg font-semibold text-slate-900">
                 Room Purifier &amp; DIY Corsi-Rosenthal Calculator
               </h2>
-              <span className="font-mono tabular-nums text-xs text-slate-500">
+              <span className="font-mono tabular-nums text-xs text-slate-600">
                 Calibrated for {airQuality.city} AQI {airQuality.usAqi} ({cadr.targetAch} ACH)
               </span>
             </div>
             <p className="text-xs text-slate-600 mt-1">
-              Calculate the exact Clean Air Delivery Rate (CADR) needed to clear fine particles in your bedroom or living space during winter smog.
+              Calculate the exact Clean Air Delivery Rate (CADR) needed to clear fine particles in
+              your bedroom or living space during winter smog.
             </p>
 
             <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -103,6 +106,7 @@ export function IndoorHacksView({
                   max={85}
                   step={1}
                   value={roomAreaSqm}
+                  aria-valuetext={`${roomAreaSqm} square meters`}
                   onChange={(e) => setRoomAreaSqm(Number(e.target.value))}
                   className="w-full accent-teal-700 cursor-pointer"
                 />
@@ -124,6 +128,7 @@ export function IndoorHacksView({
                   max={4.0}
                   step={0.1}
                   value={ceilingHeightM}
+                  aria-valuetext={`${ceilingHeightM.toFixed(1)} meters`}
                   onChange={(e) => setCeilingHeightM(Number(e.target.value))}
                   className="w-full accent-teal-700 cursor-pointer"
                 />
@@ -133,36 +138,34 @@ export function IndoorHacksView({
 
           <div className="mt-6 pt-5 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <div className="text-xs text-slate-500">Required CADR</div>
+              <div className="text-xs text-slate-600">Required CADR</div>
               <div
                 data-testid="cadr-m3h"
                 className="mt-1 font-mono tabular-nums text-xl font-semibold text-teal-800"
               >
                 {cadr.requiredCadrM3h} m³/h
               </div>
-              <div className="font-mono tabular-nums text-xs text-slate-500">
+              <div className="font-mono tabular-nums text-xs text-slate-600">
                 {cadr.requiredCadrCfm} CFM · {cadr.roomVolumeM3} m³ volume
               </div>
             </div>
 
             <div>
-              <div className="text-xs text-slate-500">DIY Corsi-Rosenthal fit</div>
+              <div className="text-xs text-slate-600">DIY Corsi-Rosenthal fit</div>
               <div className="mt-1 text-sm font-semibold text-slate-900">
                 {cadr.corsiRosenthalCovers
                   ? '1 DIY box covers room'
                   : `${cadr.corsiRosenthalBoxesNeeded} units recommended`}
               </div>
-              <div className="text-xs text-slate-500">
-                1 box ≈ 500 m³/h (~$70 build)
-              </div>
+              <div className="text-xs text-slate-600">1 box ≈ 500 m³/h (~$70 build)</div>
             </div>
 
             <div>
-              <div className="text-xs text-slate-500">50% PM2.5 drop time</div>
+              <div className="text-xs text-slate-600">50% PM2.5 drop time</div>
               <div className="mt-1 font-mono tabular-nums text-xl font-semibold text-slate-900">
                 ~{cadr.estimatedMinutesToClearHalf} min
               </div>
-              <div className="text-xs text-slate-500">With windows sealed</div>
+              <div className="text-xs text-slate-600">With windows sealed</div>
             </div>
           </div>
         </section>
@@ -199,7 +202,7 @@ export function IndoorHacksView({
                 }`}
               >
                 <div>
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-600">
                     <span className="font-medium text-slate-700">{hack.costTier}</span>
                     <span aria-hidden="true">·</span>
                     <span>{hack.setupMinutes} min setup</span>
@@ -212,11 +215,11 @@ export function IndoorHacksView({
                   <h3 className="mt-2 text-lg font-semibold text-slate-900 leading-snug">
                     {hack.title}
                   </h3>
-                  <p className="mt-0.5 text-xs text-slate-500">{hack.roomScope}</p>
+                  <p className="mt-0.5 text-xs text-slate-600">{hack.roomScope}</p>
 
                   <ol className="mt-4 space-y-2 text-sm text-slate-700 list-decimal pl-5">
-                    {hack.steps.map((step, i) => (
-                      <li key={i} className="leading-relaxed">
+                    {hack.steps.map((step) => (
+                      <li key={step} className="leading-relaxed">
                         {step}
                       </li>
                     ))}
@@ -227,13 +230,15 @@ export function IndoorHacksView({
                       <span className="font-semibold text-slate-900">Direct impact: </span>
                       {hack.directImpactExplanation}
                     </p>
-                    <p className="text-slate-500">{hack.scienceNote}</p>
+                    <p className="text-slate-600">{hack.scienceNote}</p>
                   </div>
                 </div>
 
                 <div className="mt-5 pt-4 border-t border-slate-200 flex items-center justify-between gap-3">
-                  <span className="text-xs text-slate-500">
-                    {applied ? 'Included in your household impact ledger' : 'Not yet active in your home'}
+                  <span className="text-xs text-slate-600">
+                    {applied
+                      ? 'Included in your household impact ledger'
+                      : 'Not yet active in your home'}
                   </span>
                   <button
                     type="button"

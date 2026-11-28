@@ -1,5 +1,9 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
+/**
+ * Syncs React state with `window.localStorage`, safely falling back on SSR,
+ * storage quota errors, or corrupted JSON via an optional `sanitize` callback.
+ */
 export function useLocalStorage<T>(
   key: string,
   initialValue: T | (() => T),

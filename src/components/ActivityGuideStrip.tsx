@@ -1,4 +1,4 @@
-import { CheckCircle2, AlertTriangle, ShieldAlert } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import type { ActivityGuidanceItem } from '../utils/airQuality';
 
 interface ActivityGuideStripProps {
@@ -36,7 +36,7 @@ export function ActivityGuideStrip({ items, city }: ActivityGuideStripProps) {
         <h2 className="text-sm font-semibold text-slate-900">
           What Your Family Should Do Right Now
         </h2>
-        <span className="text-xs text-slate-500">
+        <span className="text-xs text-slate-600">
           Plain-language guidance based on {city}&apos;s live air and your household profile
         </span>
       </div>
@@ -48,8 +48,10 @@ export function ActivityGuideStrip({ items, city }: ActivityGuideStripProps) {
 
           return (
             <div key={item.id} className="p-4 sm:p-5">
-              <div className="text-xs text-slate-500">{item.activity}</div>
-              <div className={`mt-1.5 flex items-center gap-1.5 text-sm font-semibold ${meta.textClass}`}>
+              <div className="text-xs text-slate-600">{item.activity}</div>
+              <div
+                className={`mt-1.5 flex items-center gap-1.5 text-sm font-semibold ${meta.textClass}`}
+              >
                 <StatusIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>{item.verdict}</span>
               </div>

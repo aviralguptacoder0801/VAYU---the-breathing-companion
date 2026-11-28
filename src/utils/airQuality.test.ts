@@ -1,5 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { AirQualityData, HouseholdProfile, IndoorHack, SustainableSwap } from '../types';
 import {
   buildTailoredRoutine,
   calculateCadrRecommendation,
@@ -14,7 +15,6 @@ import {
   getSmogTrend,
   validateProfile,
 } from './airQuality';
-import type { AirQualityData, HouseholdProfile, IndoorHack, SustainableSwap } from '../types';
 
 const sampleProfile: HouseholdProfile = {
   city: 'New Delhi',
@@ -251,5 +251,3 @@ test('edge cases: empty hourly series, negative AQI, late-night trend, and remot
   assert.ok(remoteRoutine.some((r) => r.title.toLowerCase().includes('shelter')));
   assert.ok(remoteRoutine.some((r) => r.title.toLowerCase().includes('damp-cloth')));
 });
-
-

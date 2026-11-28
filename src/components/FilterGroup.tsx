@@ -19,11 +19,8 @@ export function FilterGroup<T extends string>({
   compact = false,
 }: FilterGroupProps<T>) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="inline-flex flex-wrap items-center p-1 bg-slate-100 rounded-lg"
-    >
+    <fieldset className="inline-flex flex-wrap items-center p-1 bg-slate-100 rounded-lg border-0 m-0">
+      <legend className="sr-only">{label}</legend>
       {options.map((opt) => {
         const active = value === opt.id;
         return (
@@ -35,15 +32,13 @@ export function FilterGroup<T extends string>({
             className={`${
               compact ? 'px-2.5 py-1' : 'px-3 py-1.5'
             } text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
-              active
-                ? 'bg-white text-slate-900 shadow-xs'
-                : 'text-slate-700 hover:text-slate-900'
+              active ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-700 hover:text-slate-900'
             }`}
           >
             {opt.label}
           </button>
         );
       })}
-    </div>
+    </fieldset>
   );
 }

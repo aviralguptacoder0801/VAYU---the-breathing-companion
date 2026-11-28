@@ -5,7 +5,21 @@ import type {
   RoutineCategory,
   RoutineItem,
   RoutinePeriod,
-} from '../types';
+} from '../types.ts';
+import {
+  isCommuteMode,
+  isCookingFuel,
+  isHeatingSource,
+  isHomeType,
+  isSensitivityGroup,
+} from './storage.ts';
+import {
+  createUnionGuard,
+  isFiniteNumber,
+  isRecord,
+  readFiniteNumber,
+  readTrimmedString,
+} from './typeGuards.ts';
 
 export type InversionRisk = AirQualityData['inversionRisk'];
 
@@ -21,8 +35,16 @@ export interface ValidatedPlanPayload {
   focusNote?: string;
 }
 
-const VALID_PERIODS = new Set<RoutinePeriod>(['morning', 'midday', 'evening', 'night']);
-const VALID_CATEGORIES = new Set<RoutineCategory>([
+/** Runtime guard for allowed routine time-of-day periods. */
+export const isRoutinePeriod = createUnionGuard<readonly RoutinePeriod[]>([
+  'morning',
+  'midday',
+  'evening',
+  'night',
+]);
+
+/** Runtime guard for allowed routine categories. */
+export const isRoutineCategory = createUnionGuard<readonly RoutineCategory[]>([
   'commute',
   'ventilation',
   'indoor_air',
@@ -30,14 +52,17 @@ const VALID_CATEGORIES = new Set<RoutineCategory>([
   'community',
 ]);
 
+const isChatRole = createUnionGuard(['user', 'assistant'] as const);
+
+/** Classifies winter thermal inversion severity from US AQI, wind speed, and temperature. */
 export function deriveInversionRisk(
   usAqi: number,
   windSpeedKmh: number,
   temperatureC: number
 ): InversionRisk {
-  const safeAqi = Number.isFinite(usAqi) ? usAqi : 0;
-  const safeWind = Number.isFinite(windSpeedKmh) ? windSpeedKmh : 10;
-  const safeTemp = Number.isFinite(temperatureC) ? temperatureC : 15;
+  const safeAqi = isFiniteNumber(usAqi) ? usAqi : 0;
+  const safeWind = isFiniteNumber(windSpeedKmh) ? windSpeedKmh : 10;
+  const safeTemp = isFiniteNumber(temperatureC) ? temperatureC : 15;
 
   if (safeAqi >= 200 || (safeAqi >= 150 && safeWind <= 6)) return 'Severe';
   if (safeAqi >= 120 || (safeWind <= 8 && safeTemp <= 10)) return 'High';
@@ -45,98 +70,166 @@ export function deriveInversionRisk(
   return 'Low';
 }
 
+/** Validates and normalizes the `city` query parameter for `/api/air-quality`. */
 export function validateCityQuery(raw: unknown): { city?: string; error?: string } {
   const city = typeof raw === 'string' ? raw.trim() : 'New Delhi';
   if (!city || city.length > 80) {
     return { error: 'Please provide a valid city name (1–80 characters).' };
   }
-  // Reject control characters or suspicious URL injection characters
   if (/[\r\n\t<>`{}[\]\\]/.test(city)) {
     return { error: 'City name contains invalid characters.' };
   }
   return { city };
 }
 
+const isInversionRisk = createUnionGuard<readonly InversionRisk[]>([
+  'Low',
+  'Moderate',
+  'High',
+  'Severe',
+]);
+
+function extractBoundedString(
+  raw: Record<string, unknown>,
+  key: string,
+  maxLen = 80
+): string | undefined {
+  const value = raw[key];
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim().slice(0, maxLen);
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function extractPartialProfile(raw: unknown): Partial<HouseholdProfile> | undefined {
+  if (!isRecord(raw)) return undefined;
+  const rawSize = raw.householdSize;
+  return {
+    city: extractBoundedString(raw, 'city'),
+    country: extractBoundedString(raw, 'country'),
+    householdSize: isFiniteNumber(rawSize)
+      ? Math.max(1, Math.min(20, Math.round(rawSize)))
+      : undefined,
+    sensitivities: Array.isArray(raw.sensitivities)
+      ? raw.sensitivities.filter(isSensitivityGroup)
+      : undefined,
+    commuteMode: isCommuteMode(raw.commuteMode) ? raw.commuteMode : undefined,
+    heatingSource: isHeatingSource(raw.heatingSource) ? raw.heatingSource : undefined,
+    cookingFuel: isCookingFuel(raw.cookingFuel) ? raw.cookingFuel : undefined,
+    homeType: isHomeType(raw.homeType) ? raw.homeType : undefined,
+  };
+}
+
+function extractPartialAirQuality(raw: unknown): Partial<AirQualityData> | undefined {
+  if (!isRecord(raw)) return undefined;
+  return {
+    city: extractBoundedString(raw, 'city'),
+    country: extractBoundedString(raw, 'country'),
+    usAqi: isFiniteNumber(raw.usAqi) ? raw.usAqi : undefined,
+    pm25: isFiniteNumber(raw.pm25) ? raw.pm25 : undefined,
+    pm10: isFiniteNumber(raw.pm10) ? raw.pm10 : undefined,
+    no2: isFiniteNumber(raw.no2) ? raw.no2 : undefined,
+    temperatureC: isFiniteNumber(raw.temperatureC) ? raw.temperatureC : undefined,
+    windSpeedKmh: isFiniteNumber(raw.windSpeedKmh) ? raw.windSpeedKmh : undefined,
+    inversionRisk: isInversionRisk(raw.inversionRisk) ? raw.inversionRisk : undefined,
+  };
+}
+
+/** Validates and trims incoming chat messages and optional household/air context. */
 export function validateChatPayload(body: unknown): {
   data?: ValidatedChatPayload;
   error?: string;
 } {
-  if (!body || typeof body !== 'object') {
+  if (!isRecord(body)) {
     return { error: 'Invalid request payload.' };
   }
-  const obj = body as Record<string, unknown>;
-  if (!Array.isArray(obj.messages)) {
+  if (!Array.isArray(body.messages)) {
     return { error: 'Please enter a question for the Clean-Air Assistant.' };
   }
 
   const normalized: Array<{ role: 'user' | 'assistant'; content: string }> = [];
-  for (const item of obj.messages.slice(-12)) {
-    if (!item || typeof item !== 'object') continue;
-    const msg = item as Record<string, unknown>;
-    const role = msg.role === 'user' || msg.role === 'assistant' ? msg.role : null;
-    const content = typeof msg.content === 'string' ? msg.content.trim().slice(0, 2000) : '';
+  for (const item of body.messages.slice(-12)) {
+    if (!isRecord(item)) continue;
+    const role = isChatRole(item.role) ? item.role : null;
+    const content = typeof item.content === 'string' ? item.content.trim().slice(0, 2000) : '';
     if (role && content) {
       normalized.push({ role, content });
     }
   }
 
-  const hasUserMessage = normalized.some((m) => m.role === 'user');
-  if (!hasUserMessage) {
+  if (!normalized.some((m) => m.role === 'user')) {
     return { error: 'Please enter a question for the Clean-Air Assistant.' };
   }
 
   return {
     data: {
       messages: normalized,
-      profile:
-        obj.profile && typeof obj.profile === 'object'
-          ? (obj.profile as Partial<HouseholdProfile>)
-          : undefined,
-      airQuality:
-        obj.airQuality && typeof obj.airQuality === 'object'
-          ? (obj.airQuality as Partial<AirQualityData>)
-          : undefined,
+      profile: extractPartialProfile(body.profile),
+      airQuality: extractPartialAirQuality(body.airQuality),
     },
   };
 }
 
+/** Validates and clamps incoming action-plan requests for `/api/assistant/plan`. */
 export function validatePlanPayload(body: unknown): {
   data?: ValidatedPlanPayload;
   error?: string;
 } {
-  if (!body || typeof body !== 'object') {
-    return { error: 'Household profile and air quality data are required.' };
-  }
-  const obj = body as Record<string, unknown>;
-  if (!obj.profile || typeof obj.profile !== 'object' || !obj.airQuality || typeof obj.airQuality !== 'object') {
+  if (!isRecord(body) || !isRecord(body.profile) || !isRecord(body.airQuality)) {
     return { error: 'Household profile and air quality data are required.' };
   }
 
-  const profile = obj.profile as HouseholdProfile;
-  const airQuality = obj.airQuality as AirQualityData;
-
-  if (typeof airQuality.city !== 'string' || !airQuality.city.trim()) {
+  const city = readTrimmedString(body.airQuality, 'city', '');
+  if (!city) {
     return { error: 'Air quality city information is required.' };
   }
 
-  const rawNote = typeof obj.focusNote === 'string' ? obj.focusNote.trim() : '';
+  const rawNote = typeof body.focusNote === 'string' ? body.focusNote.trim() : '';
   const focusNote = rawNote ? rawNote.slice(0, 300) : undefined;
+  const rawSize = readFiniteNumber(body.profile, 'householdSize', 3);
 
-  return {
-    data: {
-      profile: {
-        ...profile,
-        sensitivities: Array.isArray(profile.sensitivities) ? profile.sensitivities : [],
-        householdSize: Number.isFinite(profile.householdSize)
-          ? Math.max(1, Math.min(20, Math.round(profile.householdSize)))
-          : 3,
-      },
-      airQuality,
-      focusNote,
-    },
+  const profile: HouseholdProfile = {
+    city: readTrimmedString(body.profile, 'city', city),
+    country: readTrimmedString(body.profile, 'country', ''),
+    latitude: readFiniteNumber(body.profile, 'latitude', 0),
+    longitude: readFiniteNumber(body.profile, 'longitude', 0),
+    householdSize: Math.max(1, Math.min(20, Math.round(rawSize))),
+    sensitivities: Array.isArray(body.profile.sensitivities)
+      ? body.profile.sensitivities.filter(isSensitivityGroup)
+      : [],
+    commuteMode: isCommuteMode(body.profile.commuteMode) ? body.profile.commuteMode : 'petrol_car',
+    heatingSource: isHeatingSource(body.profile.heatingSource)
+      ? body.profile.heatingSource
+      : 'electric_space_heater',
+    cookingFuel: isCookingFuel(body.profile.cookingFuel) ? body.profile.cookingFuel : 'gas_stove',
+    homeType: isHomeType(body.profile.homeType) ? body.profile.homeType : 'apartment_sealed',
   };
+
+  const airQuality: AirQualityData = {
+    city,
+    country: readTrimmedString(body.airQuality, 'country', ''),
+    latitude: readFiniteNumber(body.airQuality, 'latitude', 0),
+    longitude: readFiniteNumber(body.airQuality, 'longitude', 0),
+    usAqi: readFiniteNumber(body.airQuality, 'usAqi', 120),
+    pm25: readFiniteNumber(body.airQuality, 'pm25', 45),
+    pm10: readFiniteNumber(body.airQuality, 'pm10', 70),
+    no2: readFiniteNumber(body.airQuality, 'no2', 30),
+    temperatureC: readFiniteNumber(body.airQuality, 'temperatureC', 8),
+    windSpeedKmh: readFiniteNumber(body.airQuality, 'windSpeedKmh', 8),
+    humidityPct: readFiniteNumber(body.airQuality, 'humidityPct', 65),
+    inversionRisk: deriveInversionRisk(
+      readFiniteNumber(body.airQuality, 'usAqi', 120),
+      readFiniteNumber(body.airQuality, 'windSpeedKmh', 8),
+      readFiniteNumber(body.airQuality, 'temperatureC', 8)
+    ),
+    updatedAt: readTrimmedString(body.airQuality, 'updatedAt', new Date().toISOString()),
+    source: body.airQuality.source === 'live' ? 'live' : 'seasonal_model',
+    hourly: Array.isArray(body.airQuality.hourly) ? body.airQuality.hourly : [],
+  };
+
+  return { data: { profile, airQuality, focusNote } };
 }
 
+/** Maps upstream Gemini SDK exceptions to user-friendly HTTP status codes and messages. */
 export function formatGeminiError(err: unknown): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : 'Unable to reach Gemini right now.';
   if (raw.includes('GEMINI_API_KEY')) {
@@ -163,73 +256,67 @@ export function formatGeminiError(err: unknown): { status: number; message: stri
   try {
     const start = raw.indexOf('{');
     if (start !== -1) {
-      const parsed = JSON.parse(raw.slice(start)) as { error?: { message?: string } };
-      if (parsed?.error?.message) {
+      const parsed: unknown = JSON.parse(raw.slice(start));
+      if (isRecord(parsed) && isRecord(parsed.error) && typeof parsed.error.message === 'string') {
         return { status: 502, message: parsed.error.message };
       }
     }
   } catch {
-    // ignore nested JSON parse failure
+    // Ignore non-JSON error tails and return original message
   }
-  return { status: 502, message: raw };
+  return {
+    status: 502,
+    message: 'Unable to reach the Clean-Air Assistant right now. Please try again shortly.',
+  };
 }
 
+/** Sanitizes and normalizes structured JSON returned by Gemini into a complete AiGeneratedPlan. */
 export function sanitizeAiPlan(raw: unknown): AiGeneratedPlan | null {
-  if (!raw || typeof raw !== 'object') return null;
-  const obj = raw as Record<string, unknown>;
+  if (!isRecord(raw)) return null;
 
-  const summary = typeof obj.summary === 'string' ? obj.summary.trim() : '';
-  const smogRiskExplanation =
-    typeof obj.smogRiskExplanation === 'string' ? obj.smogRiskExplanation.trim() : '';
+  const summary = readTrimmedString(raw, 'summary', '');
+  const smogRiskExplanation = readTrimmedString(raw, 'smogRiskExplanation', '');
   if (!summary) return null;
 
-  const rawRoutines = Array.isArray(obj.routines) ? obj.routines : [];
-  const routines: AiGeneratedPlan['routines'] = rawRoutines
-    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+  const routines: AiGeneratedPlan['routines'] = (Array.isArray(raw.routines) ? raw.routines : [])
+    .filter(isRecord)
     .map((r) => {
-      const periodStr = typeof r.period === 'string' ? r.period.toLowerCase() : 'morning';
-      const catStr = typeof r.category === 'string' ? r.category.toLowerCase() : 'indoor_air';
+      const periodStr = typeof r.period === 'string' ? r.period.toLowerCase() : '';
+      const catStr = typeof r.category === 'string' ? r.category.toLowerCase() : '';
       const exp = Number(r.exposureReductionPct);
       const co2 = Number(r.dailyCo2SavedKg);
       return {
-        period: (VALID_PERIODS.has(periodStr as RoutinePeriod)
-          ? periodStr
-          : 'morning') as RoutinePeriod,
-        timeWindow: typeof r.timeWindow === 'string' && r.timeWindow.trim() ? r.timeWindow.trim() : '08:00 – 09:00',
-        title: typeof r.title === 'string' && r.title.trim() ? r.title.trim() : 'Clean-Air Action',
-        action: typeof r.action === 'string' ? r.action.trim() : '',
-        category: (VALID_CATEGORIES.has(catStr as RoutineCategory)
-          ? catStr
-          : 'indoor_air') as RoutineCategory,
-        directImpact: typeof r.directImpact === 'string' ? r.directImpact.trim() : '',
-        exposureReductionPct: Number.isFinite(exp) ? Math.min(35, Math.max(5, Math.round(exp))) : 15,
-        dailyCo2SavedKg: Number.isFinite(co2) ? Math.max(0.1, Math.round(co2 * 10) / 10) : 0.8,
+        period: isRoutinePeriod(periodStr) ? periodStr : 'morning',
+        timeWindow: readTrimmedString(r, 'timeWindow', '08:00 – 09:00'),
+        title: readTrimmedString(r, 'title', 'Clean-Air Action'),
+        action: readTrimmedString(r, 'action', ''),
+        category: isRoutineCategory(catStr) ? catStr : 'indoor_air',
+        directImpact: readTrimmedString(r, 'directImpact', ''),
+        exposureReductionPct: isFiniteNumber(exp) ? Math.min(35, Math.max(5, Math.round(exp))) : 15,
+        dailyCo2SavedKg: isFiniteNumber(co2) ? Math.max(0.1, Math.round(co2 * 10) / 10) : 0.8,
       };
     });
 
-  const rawHacks = Array.isArray(obj.indoorPriorityHacks) ? obj.indoorPriorityHacks : [];
-  const indoorPriorityHacks = rawHacks
-    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+  const indoorPriorityHacks = (
+    Array.isArray(raw.indoorPriorityHacks) ? raw.indoorPriorityHacks : []
+  )
+    .filter(isRecord)
     .map((h) => ({
-      title: typeof h.title === 'string' ? h.title.trim() : 'Indoor Priority',
-      room: typeof h.room === 'string' ? h.room.trim() : 'Home',
-      whyItMatters: typeof h.whyItMatters === 'string' ? h.whyItMatters.trim() : '',
+      title: readTrimmedString(h, 'title', 'Indoor Priority'),
+      room: readTrimmedString(h, 'room', 'Home'),
+      whyItMatters: readTrimmedString(h, 'whyItMatters', ''),
     }));
 
-  const rawSwaps = Array.isArray(obj.sustainableSwaps) ? obj.sustainableSwaps : [];
-  const sustainableSwaps = rawSwaps
-    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === 'object'))
+  const sustainableSwaps = (Array.isArray(raw.sustainableSwaps) ? raw.sustainableSwaps : [])
+    .filter(isRecord)
     .map((s) => ({
-      title: typeof s.title === 'string' ? s.title.trim() : 'Sustainable Swap',
-      insteadOf: typeof s.insteadOf === 'string' ? s.insteadOf.trim() : '',
-      switchTo: typeof s.switchTo === 'string' ? s.switchTo.trim() : '',
-      directImpact: typeof s.directImpact === 'string' ? s.directImpact.trim() : '',
+      title: readTrimmedString(s, 'title', 'Sustainable Swap'),
+      insteadOf: readTrimmedString(s, 'insteadOf', ''),
+      switchTo: readTrimmedString(s, 'switchTo', ''),
+      directImpact: readTrimmedString(s, 'directImpact', ''),
     }));
 
-  const rawCommunity =
-    obj.communityAction && typeof obj.communityAction === 'object'
-      ? (obj.communityAction as Record<string, unknown>)
-      : {};
+  const rawCommunity = isRecord(raw.communityAction) ? raw.communityAction : null;
 
   return {
     summary,
@@ -238,30 +325,31 @@ export function sanitizeAiPlan(raw: unknown): AiGeneratedPlan | null {
     indoorPriorityHacks,
     sustainableSwaps,
     communityAction: {
-      title:
-        typeof rawCommunity.title === 'string' && rawCommunity.title.trim()
-          ? rawCommunity.title.trim()
-          : 'Neighborhood Clean-Air Check',
-      action: typeof rawCommunity.action === 'string' ? rawCommunity.action.trim() : '',
-      collectiveImpact:
-        typeof rawCommunity.collectiveImpact === 'string'
-          ? rawCommunity.collectiveImpact.trim()
-          : '',
+      title: readTrimmedString(rawCommunity, 'title', 'Neighborhood Clean-Air Check'),
+      action: readTrimmedString(rawCommunity, 'action', ''),
+      collectiveImpact: readTrimmedString(rawCommunity, 'collectiveImpact', ''),
     },
   };
 }
 
-export function mapPlanToRoutineItems(plan: AiGeneratedPlan, idPrefix = `ai-plan-${Date.now()}`): RoutineItem[] {
+/** Converts AI-generated plan routines into checkable RoutineItem records for Today's Routine. */
+export function mapPlanToRoutineItems(
+  plan: AiGeneratedPlan,
+  idPrefix = `ai-plan-${Date.now()}`
+): RoutineItem[] {
   return plan.routines.map((r, idx) => {
-    const exposureReductionPct = Math.min(35, Math.max(5, Math.round(r.exposureReductionPct || 15)));
+    const exposureReductionPct = Math.min(
+      35,
+      Math.max(5, Math.round(r.exposureReductionPct || 15))
+    );
     const dailyCo2SavedKg = Math.max(0.1, Math.round((r.dailyCo2SavedKg || 0.8) * 10) / 10);
     return {
       id: `${idPrefix}-${idx}`,
-      period: VALID_PERIODS.has(r.period) ? r.period : 'morning',
+      period: isRoutinePeriod(r.period) ? r.period : 'morning',
       timeWindow: r.timeWindow,
       title: r.title,
       action: r.action,
-      category: VALID_CATEGORIES.has(r.category) ? r.category : 'indoor_air',
+      category: isRoutineCategory(r.category) ? r.category : 'indoor_air',
       directImpact: r.directImpact,
       exposureReductionPct,
       dailyPm25AvoidedUg: Math.round(exposureReductionPct * 6),

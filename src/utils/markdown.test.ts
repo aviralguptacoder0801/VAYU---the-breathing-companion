@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { parseInlineMarkdown, parseMarkdownBlocks } from './markdown';
 
 test('parseInlineMarkdown splits bold, italic, and plain text cleanly', () => {

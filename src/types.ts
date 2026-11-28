@@ -1,9 +1,24 @@
-export type CommuteMode = 'petrol_car' | 'diesel_car' | 'two_wheeler' | 'public_transit' | 'walking_cycling' | 'remote';
-export type HeatingSource = 'wood_biomass' | 'gas_furnace' | 'electric_space_heater' | 'heat_pump' | 'minimal_heating';
+export type CommuteMode =
+  | 'petrol_car'
+  | 'diesel_car'
+  | 'two_wheeler'
+  | 'public_transit'
+  | 'walking_cycling'
+  | 'remote';
+export type HeatingSource =
+  | 'wood_biomass'
+  | 'gas_furnace'
+  | 'electric_space_heater'
+  | 'heat_pump'
+  | 'minimal_heating';
 export type CookingFuel = 'gas_stove' | 'biomass_chulha' | 'induction_electric' | 'mixed';
 export type HomeType = 'apartment_sealed' | 'older_drafty_home' | 'independent_house';
 
-export type SensitivityGroup = 'children_under_12' | 'older_adults_65' | 'asthma_respiratory' | 'outdoor_commuter';
+export type SensitivityGroup =
+  | 'children_under_12'
+  | 'older_adults_65'
+  | 'asthma_respiratory'
+  | 'outdoor_commuter';
 
 export interface HouseholdProfile {
   city: string;
@@ -171,4 +186,3 @@ export interface HealthJournalEntry {
   alertTitle: string;
   immediateAction: string;
 }
-

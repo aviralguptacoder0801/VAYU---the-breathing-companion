@@ -1,4 +1,4 @@
-import { Menu, Sparkles, SlidersHorizontal } from 'lucide-react';
+import { Menu, SlidersHorizontal, Sparkles } from 'lucide-react';
 import type { WorkspaceTab } from './Sidebar';
 
 interface TopBarProps {
@@ -53,7 +53,7 @@ export function TopBar({
           <span className="lg:hidden text-slate-300" aria-hidden="true">
             /
           </span>
-          <span className="hidden sm:inline text-slate-500 whitespace-nowrap shrink-0 truncate max-w-[160px]">
+          <span className="hidden sm:inline text-slate-600 whitespace-nowrap shrink-0 truncate max-w-[160px]">
             {city}
           </span>
           <span className="hidden sm:inline text-slate-300" aria-hidden="true">

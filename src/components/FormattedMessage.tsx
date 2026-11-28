@@ -1,4 +1,4 @@
-import { parseMarkdownBlocks, type InlineSegment } from '../utils/markdown';
+import { type InlineSegment, parseMarkdownBlocks } from '../utils/markdown';
 
 interface FormattedMessageProps {
   text: string;
@@ -7,21 +7,22 @@ interface FormattedMessageProps {
 
 function renderSegments(segments: InlineSegment[]) {
   return segments.map((segment, segIdx) => {
+    const key = `${segment.type}-${segIdx}-${segment.value.slice(0, 12)}`;
     if (segment.type === 'bold') {
       return (
-        <strong key={segIdx} className="font-semibold text-slate-900">
+        <strong key={key} className="font-semibold text-slate-900">
           {segment.value}
         </strong>
       );
     }
     if (segment.type === 'italic') {
       return (
-        <em key={segIdx} className="italic text-slate-700">
+        <em key={key} className="italic text-slate-700">
           {segment.value}
         </em>
       );
     }
-    return <span key={segIdx}>{segment.value}</span>;
+    return <span key={key}>{segment.value}</span>;
   });
 }
 
@@ -35,19 +36,20 @@ export function FormattedMessage({ text, isUser }: FormattedMessageProps) {
   return (
     <div className="space-y-1.5">
       {blocks.map((block, idx) => {
+        const blockKey = `${block.type}-${idx}`;
         if (block.type === 'blank') {
-          return <div key={idx} className="h-1" aria-hidden="true" />;
+          return <div key={blockKey} className="h-1" aria-hidden="true" />;
         }
         if (block.type === 'heading') {
           return (
-            <p key={idx} className="font-semibold text-slate-900 pt-1">
+            <p key={blockKey} className="font-semibold text-slate-900 pt-1">
               {renderSegments(block.segments)}
             </p>
           );
         }
         if (block.type === 'bullet') {
           return (
-            <div key={idx} className="flex items-start gap-2 pl-1">
+            <div key={blockKey} className="flex items-start gap-2 pl-1">
               <span className="text-teal-700 mt-0.5 shrink-0" aria-hidden="true">
                 •
               </span>
@@ -55,7 +57,7 @@ export function FormattedMessage({ text, isUser }: FormattedMessageProps) {
             </div>
           );
         }
-        return <p key={idx}>{renderSegments(block.segments)}</p>;
+        return <p key={blockKey}>{renderSegments(block.segments)}</p>;
       })}
     </div>
   );

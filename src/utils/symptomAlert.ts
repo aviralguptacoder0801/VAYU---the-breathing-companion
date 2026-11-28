@@ -1,8 +1,4 @@
-import type {
-  HealthJournalEntry,
-  SymptomAlertAssessment,
-  SymptomAlertLevel,
-} from '../types';
+import type { HealthJournalEntry, SymptomAlertAssessment, SymptomAlertLevel } from '../types';
 
 interface SymptomRule {
   label: string;
@@ -29,7 +25,12 @@ const SYMPTOM_RULES: SymptomRule[] = [
   },
   {
     label: 'Chest tightness',
-    patterns: [/\bchest tight(ness)?\b/i, /\btight chest\b/i, /\bchest pain\b/i, /\bheavy chest\b/i],
+    patterns: [
+      /\bchest tight(ness)?\b/i,
+      /\btight chest\b/i,
+      /\bchest pain\b/i,
+      /\bheavy chest\b/i,
+    ],
     severityWeight: 'urgent',
   },
   {
@@ -44,7 +45,12 @@ const SYMPTOM_RULES: SymptomRule[] = [
   },
   {
     label: 'Sore or scratchy throat',
-    patterns: [/\bsore throat\b/i, /\bscratchy throat\b/i, /\bthroat burn(ing)?\b/i, /\birritated throat\b/i],
+    patterns: [
+      /\bsore throat\b/i,
+      /\bscratchy throat\b/i,
+      /\bthroat burn(ing)?\b/i,
+      /\birritated throat\b/i,
+    ],
     severityWeight: 'elevated',
   },
   {
@@ -66,7 +72,13 @@ const SYMPTOM_RULES: SymptomRule[] = [
   },
   {
     label: 'Nasal congestion',
-    patterns: [/\brunny nose\b/i, /\bstuffy nose\b/i, /\bcongest(ed|ion)\b/i, /\bsneez(e|ing)\b/i, /\bsinus\b/i],
+    patterns: [
+      /\brunny nose\b/i,
+      /\bstuffy nose\b/i,
+      /\bcongest(ed|ion)\b/i,
+      /\bsneez(e|ing)\b/i,
+      /\bsinus\b/i,
+    ],
     severityWeight: 'routine',
   },
   {
@@ -76,6 +88,7 @@ const SYMPTOM_RULES: SymptomRule[] = [
   },
 ];
 
+/** Validates that a symptom note meets the minimum length before logging. */
 export function validateSymptomTranscript(transcript: string): string | null {
   const cleaned = transcript.trim();
   if (cleaned.length < 3) {
@@ -84,6 +97,7 @@ export function validateSymptomTranscript(transcript: string): string | null {
   return null;
 }
 
+/** Classifies respiratory symptom transcripts alongside current AQI and PM2.5 into urgent, elevated, or routine alerts. */
 export function analyzeSymptomTranscript(
   transcript: string,
   currentAqi: number,
@@ -144,6 +158,7 @@ export function analyzeSymptomTranscript(
   };
 }
 
+/** Creates a timestamped, AQI-stamped HealthJournalEntry with triage metadata. */
 export function createHealthJournalEntry(params: {
   transcript: string;
   memberLabel: string;
@@ -153,11 +168,7 @@ export function createHealthJournalEntry(params: {
   pm25: number;
   recordedAt?: string;
 }): HealthJournalEntry {
-  const assessment = analyzeSymptomTranscript(
-    params.transcript,
-    params.usAqi,
-    params.pm25
-  );
+  const assessment = analyzeSymptomTranscript(params.transcript, params.usAqi, params.pm25);
 
   return {
     id: `journal-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,

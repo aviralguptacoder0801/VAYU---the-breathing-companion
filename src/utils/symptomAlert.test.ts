@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import {
   analyzeSymptomTranscript,
   createHealthJournalEntry,
@@ -29,11 +29,7 @@ test('analyzeSymptomTranscript elevates coughing & eye irritation during winter 
   assert.ok(elevated.detectedSymptoms.includes('Coughing'));
   assert.ok(elevated.detectedSymptoms.includes('Eye irritation'));
 
-  const routine = analyzeSymptomTranscript(
-    'Mild runny nose this morning.',
-    42,
-    9.5
-  );
+  const routine = analyzeSymptomTranscript('Mild runny nose this morning.', 42, 9.5);
   assert.equal(routine.alertLevel, 'routine');
   assert.ok(routine.detectedSymptoms.includes('Nasal congestion'));
 });
@@ -88,4 +84,3 @@ test('analyzeSymptomTranscript respects AQI escalation boundaries and default me
   assert.equal(entry.usAqi, 240);
   assert.equal(entry.pm25, 170.3);
 });
-

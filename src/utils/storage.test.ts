@@ -1,5 +1,5 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import { DEFAULT_PROFILE } from '../data/presets';
 import {
   sanitizePositiveInteger,
@@ -61,7 +61,15 @@ test('sanitizeStoredRoutines and sanitizeStoredJournalEntries drop malformed ent
   assert.equal(routines[0].id, 'custom-1');
 
   const journal = sanitizeStoredJournalEntries(
-    [{ id: 'broken' }, { id: 'j-1', transcript: 'Coughing', recordedAt: '2026-11-25T10:00:00Z', detectedSymptoms: ['Coughing'] }],
+    [
+      { id: 'broken' },
+      {
+        id: 'j-1',
+        transcript: 'Coughing',
+        recordedAt: '2026-11-25T10:00:00Z',
+        detectedSymptoms: ['Coughing'],
+      },
+    ],
     []
   );
   assert.equal(journal.length, 1);

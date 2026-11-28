@@ -1,5 +1,6 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
+import { CITY_PRESETS, DEFAULT_PROFILE } from '../data/presets';
 import {
   deriveInversionRisk,
   formatGeminiError,
@@ -9,7 +10,6 @@ import {
   validateCityQuery,
   validatePlanPayload,
 } from './serverHelpers';
-import { CITY_PRESETS, DEFAULT_PROFILE } from '../data/presets';
 
 test('deriveInversionRisk classifies Severe, High, Moderate, Low, and non-finite inputs', () => {
   assert.equal(deriveInversionRisk(220, 12, 15), 'Severe');
@@ -37,11 +37,27 @@ test('validateChatPayload enforces user message presence, message cap, and conte
   const oversized = 'x'.repeat(3000);
   const res = validateChatPayload({
     messages: [{ role: 'user', content: oversized }],
-    profile: DEFAULT_PROFILE,
+    profile: {
+      ...DEFAULT_PROFILE,
+      city: 'N'.repeat(120),
+      householdSize: 99,
+      sensitivities: ['children_under_12', 'invalid_tag'],
+      commuteMode: 'petrol_car',
+      heatingSource: 'wood_biomass',
+    },
+    airQuality: {
+      ...CITY_PRESETS[0].fallbackAir,
+      inversionRisk: 'Severe',
+    },
   });
   assert.equal(res.error, undefined);
   assert.equal(res.data?.messages.length, 1);
   assert.equal(res.data?.messages[0].content.length, 2000);
+  assert.equal(res.data?.profile?.city?.length, 80);
+  assert.equal(res.data?.profile?.householdSize, 20);
+  assert.deepEqual(res.data?.profile?.sensitivities, ['children_under_12']);
+  assert.equal(res.data?.profile?.heatingSource, 'wood_biomass');
+  assert.equal(res.data?.airQuality?.inversionRisk, 'Severe');
 });
 
 test('validatePlanPayload requires profile and airQuality and clamps household size and focusNote', () => {
@@ -63,7 +79,7 @@ test('validatePlanPayload requires profile and airQuality and clamps household s
   assert.equal(res.data?.focusNote?.length, 300);
 });
 
-test('formatGeminiError maps status codes and extracts wrapped JSON error messages cleanly', () => {
+test('formatGeminiError maps status codes, extracts API messages, and sanitizes unexpected internal errors', () => {
   assert.equal(formatGeminiError(new Error('GEMINI_API_KEY is not configured')).status, 500);
   assert.equal(formatGeminiError(new Error('PERMISSION_DENIED invalid key')).status, 403);
   assert.equal(formatGeminiError(new Error('429 RESOURCE_EXHAUSTED')).status, 429);
@@ -74,6 +90,10 @@ test('formatGeminiError maps status codes and extracts wrapped JSON error messag
   );
   assert.equal(wrapped.status, 502);
   assert.equal(wrapped.message, 'Temporary upstream timeout');
+
+  const internalErr = formatGeminiError(new Error('ECONNRESET at /internal/secret/path'));
+  assert.equal(internalErr.status, 502);
+  assert.ok(!internalErr.message.includes('/internal/secret/path'));
 });
 
 test('sanitizeAiPlan normalizes invalid categories/periods and mapPlanToRoutineItems creates RoutineItems', () => {
