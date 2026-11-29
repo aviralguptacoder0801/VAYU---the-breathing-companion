@@ -1,32 +1,13 @@
 import { useCallback, useState } from 'react';
-import type {
-  AiGeneratedPlan,
-  AirQualityData,
-  HealthJournalEntry,
-  HouseholdProfile,
-  RoutineItem,
-} from '../types';
+import { useWorkspace } from '../context/WorkspaceContext';
+import type { ExternalChatPrompt } from '../hooks/useAssistantChat';
+import type { HealthJournalEntry } from '../types';
 import { ActionPlanPanel } from './ActionPlanPanel';
-import { AssistantChatPanel, type ExternalChatPrompt } from './AssistantChatPanel';
+import { AssistantChatPanel } from './AssistantChatPanel';
 import { VoiceSymptomJournal } from './VoiceSymptomJournal';
 
-interface AssistantViewProps {
-  profile: HouseholdProfile;
-  airQuality: AirQualityData;
-  generatedPlan: AiGeneratedPlan | null;
-  onPlanGenerated: (plan: AiGeneratedPlan) => void;
-  onApplyPlanToRoutine: (items: RoutineItem[]) => void;
-  autoGenerateSignal: number;
-}
-
-export function AssistantView({
-  profile,
-  airQuality,
-  generatedPlan,
-  onPlanGenerated,
-  onApplyPlanToRoutine,
-  autoGenerateSignal,
-}: AssistantViewProps) {
+export function AssistantView() {
+  const { profile, airQuality } = useWorkspace();
   const [externalPrompt, setExternalPrompt] = useState<ExternalChatPrompt | null>(null);
 
   const handleAskAboutJournalEntry = useCallback((entry: HealthJournalEntry) => {
@@ -56,20 +37,8 @@ export function AssistantView({
       />
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <AssistantChatPanel
-          profile={profile}
-          airQuality={airQuality}
-          externalPrompt={externalPrompt}
-        />
-
-        <ActionPlanPanel
-          profile={profile}
-          airQuality={airQuality}
-          generatedPlan={generatedPlan}
-          onPlanGenerated={onPlanGenerated}
-          onApplyPlanToRoutine={onApplyPlanToRoutine}
-          autoGenerateSignal={autoGenerateSignal}
-        />
+        <AssistantChatPanel externalPrompt={externalPrompt} />
+        <ActionPlanPanel />
       </div>
     </div>
   );

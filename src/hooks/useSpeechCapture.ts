@@ -16,7 +16,7 @@ declare global {
   }
 }
 
-export interface SpeechCaptureState {
+interface SpeechCaptureState {
   isSupported: boolean;
   isListening: boolean;
   usedVoice: boolean;

@@ -1,4 +1,4 @@
-import { CITY_PRESETS } from '../data/presets.ts';
+import { type CityPreset, findCityPreset } from '../data/presets.ts';
 import type { AirQualityData } from '../types.ts';
 import { deriveInversionRisk } from '../utils/serverHelpers.ts';
 import {
@@ -8,7 +8,7 @@ import {
   readTrimmedString,
 } from '../utils/typeGuards.ts';
 
-export interface AirQualityLookupResult {
+interface AirQualityLookupResult {
   status: number;
   payload?: AirQualityData;
   error?: string;
@@ -21,7 +21,7 @@ interface ResolvedLocation {
   longitude: number;
 }
 
-export interface AirQualityLookupOptions {
+interface AirQualityLookupOptions {
   fetchFn?: typeof fetch;
   bypassCache?: boolean;
 }
@@ -115,6 +115,78 @@ function writeCache(cacheKey: string, payload: AirQualityData): void {
   });
 }
 
+async function resolveCityLocation(
+  cityQuery: string,
+  matchedPreset: CityPreset | undefined,
+  fetchFn: typeof fetch
+): Promise<ResolvedLocation | null> {
+  if (matchedPreset) {
+    return {
+      city: matchedPreset.city,
+      country: matchedPreset.country,
+      latitude: matchedPreset.latitude,
+      longitude: matchedPreset.longitude,
+    };
+  }
+  const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+    cityQuery
+  )}&count=1&language=en&format=json`;
+  const geoRaw = await fetchJsonWithTimeout(geoUrl, fetchFn);
+  return parseFirstGeocodingMatch(geoRaw);
+}
+
+function normalizeAirQualityPayload(
+  location: ResolvedLocation,
+  aqRaw: unknown,
+  weatherRaw: unknown
+): AirQualityData {
+  const aqCurrent = isRecord(aqRaw) && isRecord(aqRaw.current) ? aqRaw.current : null;
+  const aqHourly = isRecord(aqRaw) && isRecord(aqRaw.hourly) ? aqRaw.hourly : null;
+  const weatherCurrent =
+    isRecord(weatherRaw) && isRecord(weatherRaw.current) ? weatherRaw.current : null;
+
+  const usAqi = Math.round(readFiniteNumber(aqCurrent, 'us_aqi', 85));
+  const pm25 = Math.round(readFiniteNumber(aqCurrent, 'pm2_5', 28) * 10) / 10;
+  const pm10 = Math.round(readFiniteNumber(aqCurrent, 'pm10', 45) * 10) / 10;
+  const no2 = Math.round(readFiniteNumber(aqCurrent, 'nitrogen_dioxide', 22) * 10) / 10;
+  const temperatureC = Math.round(readFiniteNumber(weatherCurrent, 'temperature_2m', 8));
+  const windSpeedKmh = Math.round(readFiniteNumber(weatherCurrent, 'wind_speed_10m', 9));
+  const humidityPct = Math.round(readFiniteNumber(weatherCurrent, 'relative_humidity_2m', 65));
+
+  const times = readStringArray(aqHourly, 'time');
+  const hourlyPm25 = readNumberArray(aqHourly, 'pm2_5');
+  const hourlyAqi = readNumberArray(aqHourly, 'us_aqi');
+
+  const hourly = times.slice(0, 24).map((iso, idx) => {
+    const pointPm25 = isFiniteNumber(hourlyPm25[idx]) ? hourlyPm25[idx] : pm25;
+    const pointAqi = isFiniteNumber(hourlyAqi[idx]) ? hourlyAqi[idx] : usAqi;
+    return {
+      hourLabel: iso.split('T')[1]?.slice(0, 5) ?? `${String(idx).padStart(2, '0')}:00`,
+      hourIndex: idx,
+      pm25: Math.round(pointPm25 * 10) / 10,
+      usAqi: Math.round(pointAqi),
+    };
+  });
+
+  return {
+    city: location.city,
+    country: location.country,
+    latitude: location.latitude,
+    longitude: location.longitude,
+    usAqi,
+    pm25,
+    pm10,
+    no2,
+    temperatureC,
+    windSpeedKmh,
+    humidityPct,
+    inversionRisk: deriveInversionRisk(usAqi, windSpeedKmh, temperatureC),
+    updatedAt: new Date().toISOString(),
+    source: 'live',
+    hourly,
+  };
+}
+
 /** Fetches live Open-Meteo air quality & weather telemetry, falling back to preset winter baselines when offline. */
 export async function lookupCityAirQuality(
   cityQuery: string,
@@ -130,30 +202,15 @@ export async function lookupCityAirQuality(
     }
   }
 
-  const matchedPreset = CITY_PRESETS.find((p) => p.city.toLowerCase() === cacheKey);
+  const matchedPreset = findCityPreset(cityQuery);
 
   try {
-    let location: ResolvedLocation;
-    if (matchedPreset) {
-      location = {
-        city: matchedPreset.city,
-        country: matchedPreset.country,
-        latitude: matchedPreset.latitude,
-        longitude: matchedPreset.longitude,
+    const location = await resolveCityLocation(cityQuery, matchedPreset, fetchFn);
+    if (!location) {
+      return {
+        status: 404,
+        error: `Could not locate "${cityQuery}". Try a major city name such as New Delhi, Lahore, Salt Lake City, Krakow, or Milan.`,
       };
-    } else {
-      const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-        cityQuery
-      )}&count=1&language=en&format=json`;
-      const geoRaw = await fetchJsonWithTimeout(geoUrl, fetchFn);
-      const parsedLocation = parseFirstGeocodingMatch(geoRaw);
-      if (!parsedLocation) {
-        return {
-          status: 404,
-          error: `Could not locate "${cityQuery}". Try a major city name such as New Delhi, Lahore, Salt Lake City, Krakow, or Milan.`,
-        };
-      }
-      location = parsedLocation;
     }
 
     const aqUrl =
@@ -168,52 +225,7 @@ export async function lookupCityAirQuality(
       fetchJsonWithTimeout(weatherUrl, fetchFn),
     ]);
 
-    const aqCurrent = isRecord(aqRaw) && isRecord(aqRaw.current) ? aqRaw.current : null;
-    const aqHourly = isRecord(aqRaw) && isRecord(aqRaw.hourly) ? aqRaw.hourly : null;
-    const weatherCurrent =
-      isRecord(weatherRaw) && isRecord(weatherRaw.current) ? weatherRaw.current : null;
-
-    const usAqi = Math.round(readFiniteNumber(aqCurrent, 'us_aqi', 85));
-    const pm25 = Math.round(readFiniteNumber(aqCurrent, 'pm2_5', 28) * 10) / 10;
-    const pm10 = Math.round(readFiniteNumber(aqCurrent, 'pm10', 45) * 10) / 10;
-    const no2 = Math.round(readFiniteNumber(aqCurrent, 'nitrogen_dioxide', 22) * 10) / 10;
-    const temperatureC = Math.round(readFiniteNumber(weatherCurrent, 'temperature_2m', 8));
-    const windSpeedKmh = Math.round(readFiniteNumber(weatherCurrent, 'wind_speed_10m', 9));
-    const humidityPct = Math.round(readFiniteNumber(weatherCurrent, 'relative_humidity_2m', 65));
-
-    const times = readStringArray(aqHourly, 'time');
-    const hourlyPm25 = readNumberArray(aqHourly, 'pm2_5');
-    const hourlyAqi = readNumberArray(aqHourly, 'us_aqi');
-
-    const hourly = times.slice(0, 24).map((iso, idx) => {
-      const pointPm25 = isFiniteNumber(hourlyPm25[idx]) ? hourlyPm25[idx] : pm25;
-      const pointAqi = isFiniteNumber(hourlyAqi[idx]) ? hourlyAqi[idx] : usAqi;
-      return {
-        hourLabel: iso.split('T')[1]?.slice(0, 5) ?? `${String(idx).padStart(2, '0')}:00`,
-        hourIndex: idx,
-        pm25: Math.round(pointPm25 * 10) / 10,
-        usAqi: Math.round(pointAqi),
-      };
-    });
-
-    const payload: AirQualityData = {
-      city: location.city,
-      country: location.country,
-      latitude: location.latitude,
-      longitude: location.longitude,
-      usAqi,
-      pm25,
-      pm10,
-      no2,
-      temperatureC,
-      windSpeedKmh,
-      humidityPct,
-      inversionRisk: deriveInversionRisk(usAqi, windSpeedKmh, temperatureC),
-      updatedAt: new Date().toISOString(),
-      source: 'live',
-      hourly,
-    };
-
+    const payload = normalizeAirQualityPayload(location, aqRaw, weatherRaw);
     writeCache(cacheKey, payload);
     return { status: 200, payload };
   } catch {

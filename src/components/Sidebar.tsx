@@ -1,18 +1,7 @@
 import { MessageSquare, Repeat, ShieldCheck, SlidersHorizontal, Wind, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import type { HouseholdProfile, ImpactSummary } from '../types';
-
-export type WorkspaceTab = 'routine' | 'indoor' | 'swaps' | 'assistant';
-
-interface SidebarProps {
-  activeTab: WorkspaceTab;
-  onSelectTab: (tab: WorkspaceTab) => void;
-  profile: HouseholdProfile;
-  impact: ImpactSummary;
-  onOpenProfile: () => void;
-  mobileOpen: boolean;
-  onCloseMobile: () => void;
-}
+import { useWorkspace, type WorkspaceTab } from '../context/WorkspaceContext';
+import type { HouseholdProfile } from '../types';
 
 const NAV_ITEMS: Array<{
   id: WorkspaceTab;
@@ -55,32 +44,33 @@ const COMMUTE_LABELS: Record<HouseholdProfile['commuteMode'], string> = {
   remote: 'Work from home',
 };
 
-export function Sidebar({
-  activeTab,
-  onSelectTab,
-  profile,
-  impact,
-  onOpenProfile,
-  mobileOpen,
-  onCloseMobile,
-}: SidebarProps) {
+export function Sidebar() {
+  const {
+    activeTab,
+    setActiveTab,
+    profile,
+    impact,
+    setProfileModalOpen,
+    mobileMenuOpen,
+    setMobileMenuOpen,
+  } = useWorkspace();
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    if (!mobileOpen) return;
+    if (!mobileMenuOpen) return;
     closeButtonRef.current?.focus();
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        onCloseMobile();
+        setMobileMenuOpen(false);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [mobileOpen, onCloseMobile]);
+  }, [mobileMenuOpen, setMobileMenuOpen]);
 
   const handleNav = (tab: WorkspaceTab) => {
-    onSelectTab(tab);
-    onCloseMobile();
+    setActiveTab(tab);
+    setMobileMenuOpen(false);
   };
 
   const navContent = (
@@ -96,7 +86,7 @@ export function Sidebar({
         <button
           ref={closeButtonRef}
           type="button"
-          onClick={onCloseMobile}
+          onClick={() => setMobileMenuOpen(false)}
           aria-label="Close navigation menu"
           className="lg:hidden p-2 -mr-2 text-slate-600 hover:text-slate-900 rounded-md"
         >
@@ -180,8 +170,8 @@ export function Sidebar({
         <button
           type="button"
           onClick={() => {
-            onCloseMobile();
-            onOpenProfile();
+            setMobileMenuOpen(false);
+            setProfileModalOpen(true);
           }}
           className="mt-3 w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-slate-800 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-colors whitespace-nowrap shrink-0"
         >
@@ -201,7 +191,7 @@ export function Sidebar({
         {navContent}
       </aside>
 
-      {mobileOpen && (
+      {mobileMenuOpen && (
         <div
           id="mobile-nav-drawer"
           role="dialog"
@@ -213,7 +203,7 @@ export function Sidebar({
             type="button"
             tabIndex={-1}
             aria-hidden="true"
-            onClick={onCloseMobile}
+            onClick={() => setMobileMenuOpen(false)}
             className="fixed inset-0 bg-slate-900/35 cursor-default"
           />
           <aside className="relative z-10 w-72 max-w-[85vw] h-full">{navContent}</aside>

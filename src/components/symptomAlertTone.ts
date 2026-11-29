@@ -1,7 +1,7 @@
 import { AlertTriangle, FileText, type LucideIcon, ShieldAlert } from 'lucide-react';
 import type { SymptomAlertLevel } from '../types';
 
-export interface AlertToneStyle {
+interface AlertToneStyle {
   surface: string;
   labelClass: string;
   icon: LucideIcon;

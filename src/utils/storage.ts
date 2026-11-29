@@ -1,4 +1,4 @@
-import { DEFAULT_PROFILE } from '../data/presets';
+import { DEFAULT_PROFILE } from '../data/presets.ts';
 import type {
   CommuteMode,
   CookingFuel,
@@ -8,8 +8,8 @@ import type {
   HouseholdProfile,
   RoutineItem,
   SensitivityGroup,
-} from '../types';
-import { createUnionGuard, isFiniteNumber, isRecord } from './typeGuards';
+} from '../types.ts';
+import { createUnionGuard, isFiniteNumber, isRecord } from './typeGuards.ts';
 
 /** Runtime guard validating allowed commute mode values. */
 export const isCommuteMode = createUnionGuard<readonly CommuteMode[]>([

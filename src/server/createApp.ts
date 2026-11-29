@@ -55,40 +55,29 @@ function createRateLimiter(maxPerMinute: number, errorMessage: string) {
   };
 }
 
-/** Creates the configured Express application with security headers, validation, rate limiting, and API routes. */
-export function createApp(options: CreateAppOptions = {}): Express {
-  const app = express();
-  const assistantLimiter = createRateLimiter(
-    options.assistantRateLimitPerMinute ?? 30,
-    'Too many assistant requests in a short period. Please wait a moment and try again.'
-  );
-  const airQualityLimiter = createRateLimiter(
-    options.airQualityRateLimitPerMinute ?? 60,
-    'Too many air-quality lookups in a short period. Please wait a moment and try again.'
-  );
-  const resolveAirQuality = options.lookupAirQuality ?? lookupCityAirQuality;
-  const runChat = options.generateChat ?? generateChatReply;
-  const runPlan = options.generatePlan ?? generateRawActionPlan;
+function applySecurityHeaders(_req: Request, res: Response, next: NextFunction): void {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'microphone=(self)');
+  res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+  next();
+}
 
-  app.disable('x-powered-by');
-  app.use((_req: Request, res: Response, next: NextFunction) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'microphone=(self)');
-    res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
-    next();
-  });
+function handleJsonSyntaxError(
+  err: unknown,
+  _req: Request,
+  res: Response,
+  next: NextFunction
+): void {
+  if (err instanceof SyntaxError && 'status' in err) {
+    res.status(400).json({ error: 'Malformed JSON request body.' });
+    return;
+  }
+  next(err);
+}
 
-  app.use(express.json({ limit: '512kb' }));
-  app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
-    if (err instanceof SyntaxError && 'status' in err) {
-      res.status(400).json({ error: 'Malformed JSON request body.' });
-      return;
-    }
-    next(err);
-  });
-
-  app.get('/api/air-quality', airQualityLimiter, async (req: Request, res: Response) => {
+function createAirQualityHandler(resolveAirQuality: typeof lookupCityAirQuality) {
+  return async (req: Request, res: Response): Promise<void> => {
     const cityValidation = validateCityQuery(req.query.city);
     if (cityValidation.error || !cityValidation.city) {
       res.status(400).json({ error: cityValidation.error });
@@ -101,9 +90,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
       return;
     }
     res.status(result.status).json({ error: result.error });
-  });
+  };
+}
 
-  app.post('/api/assistant/chat', assistantLimiter, async (req: Request, res: Response) => {
+function createAssistantChatHandler(runChat: typeof generateChatReply) {
+  return async (req: Request, res: Response): Promise<void> => {
     res.setHeader('Cache-Control', 'no-store');
     try {
       const validated = validateChatPayload(req.body);
@@ -125,9 +116,11 @@ export function createApp(options: CreateAppOptions = {}): Express {
       const formatted = formatGeminiError(err);
       res.status(formatted.status).json({ error: formatted.message });
     }
-  });
+  };
+}
 
-  app.post('/api/assistant/plan', assistantLimiter, async (req: Request, res: Response) => {
+function createAssistantPlanHandler(runPlan: typeof generateRawActionPlan) {
+  return async (req: Request, res: Response): Promise<void> => {
     res.setHeader('Cache-Control', 'no-store');
     try {
       const validated = validatePlanPayload(req.body);
@@ -163,7 +156,41 @@ export function createApp(options: CreateAppOptions = {}): Express {
       const formatted = formatGeminiError(err);
       res.status(formatted.status).json({ error: formatted.message });
     }
-  });
+  };
+}
+
+/** Creates the configured Express application with security headers, validation, rate limiting, and API routes. */
+export function createApp(options: CreateAppOptions = {}): Express {
+  const app = express();
+  const assistantLimiter = createRateLimiter(
+    options.assistantRateLimitPerMinute ?? 30,
+    'Too many assistant requests in a short period. Please wait a moment and try again.'
+  );
+  const airQualityLimiter = createRateLimiter(
+    options.airQualityRateLimitPerMinute ?? 60,
+    'Too many air-quality lookups in a short period. Please wait a moment and try again.'
+  );
+
+  app.disable('x-powered-by');
+  app.use(applySecurityHeaders);
+  app.use(express.json({ limit: '512kb' }));
+  app.use(handleJsonSyntaxError);
+
+  app.get(
+    '/api/air-quality',
+    airQualityLimiter,
+    createAirQualityHandler(options.lookupAirQuality ?? lookupCityAirQuality)
+  );
+  app.post(
+    '/api/assistant/chat',
+    assistantLimiter,
+    createAssistantChatHandler(options.generateChat ?? generateChatReply)
+  );
+  app.post(
+    '/api/assistant/plan',
+    assistantLimiter,
+    createAssistantPlanHandler(options.generatePlan ?? generateRawActionPlan)
+  );
 
   app.use('/api', (_req: Request, res: Response) => {
     res.status(404).json({ error: 'API endpoint not found.' });

@@ -1,10 +1,9 @@
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { RoutineView } from './components/RoutineView';
-import { Sidebar, type WorkspaceTab } from './components/Sidebar';
+import { Sidebar } from './components/Sidebar';
 import { TopBar } from './components/TopBar';
-import { useAirQuality } from './hooks/useAirQuality';
-import { useHouseholdWorkspace } from './hooks/useHouseholdWorkspace';
-import type { AiGeneratedPlan, HouseholdProfile, RoutineItem } from './types';
+import { useWorkspace, WorkspaceProvider } from './context/WorkspaceContext';
 
 const IndoorHacksView = lazy(() =>
   import('./components/IndoorHacksView').then((m) => ({ default: m.IndoorHacksView }))
@@ -27,58 +26,8 @@ function ViewFallback() {
   );
 }
 
-export default function App() {
-  const [activeTab, setActiveTab] = useState<WorkspaceTab>('routine');
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [profileModalOpen, setProfileModalOpen] = useState(false);
-  const [generatedPlan, setGeneratedPlan] = useState<AiGeneratedPlan | null>(null);
-  const [autoGenerateSignal, setAutoGenerateSignal] = useState(0);
-
-  const workspace = useHouseholdWorkspace();
-  const { airQuality, loadingAir, airError, fetchCityAirQuality } = useAirQuality(
-    workspace.profile.city,
-    workspace.syncResolvedLocation
-  );
-
-  const { routines, impact } = useMemo(
-    () => workspace.getDerivedWorkspace(airQuality),
-    [workspace, airQuality]
-  );
-
-  const handleSaveProfile = useCallback(
-    (updated: HouseholdProfile) => {
-      const cityChanged = updated.city.toLowerCase() !== workspace.profile.city.toLowerCase();
-      workspace.setProfile(updated);
-      workspace.setAiRoutineOverrides(null);
-      if (cityChanged) {
-        setGeneratedPlan(null);
-        void fetchCityAirQuality(updated.city);
-      }
-    },
-    [workspace, fetchCityAirQuality]
-  );
-
-  const handleSelectCity = useCallback(
-    (cityName: string) => {
-      workspace.setAiRoutineOverrides(null);
-      setGeneratedPlan(null);
-      void fetchCityAirQuality(cityName);
-    },
-    [workspace, fetchCityAirQuality]
-  );
-
-  const handleTriggerAiPlan = useCallback(() => {
-    setActiveTab('assistant');
-    setAutoGenerateSignal((s) => s + 1);
-  }, []);
-
-  const handleApplyAiRoutines = useCallback(
-    (items: RoutineItem[]) => {
-      workspace.setAiRoutineOverrides(items);
-      setActiveTab('routine');
-    },
-    [workspace]
-  );
+function WorkspaceShell() {
+  const { activeTab, profileModalOpen } = useWorkspace();
 
   return (
     <div id="top" className="min-h-screen flex bg-slate-50 text-slate-900">
@@ -89,84 +38,33 @@ export default function App() {
         Skip to main content
       </a>
 
-      <Sidebar
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
-        profile={workspace.profile}
-        impact={impact}
-        onOpenProfile={() => setProfileModalOpen(true)}
-        mobileOpen={mobileMenuOpen}
-        onCloseMobile={() => setMobileMenuOpen(false)}
-      />
+      <Sidebar />
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <TopBar
-          activeTab={activeTab}
-          city={airQuality.city}
-          mobileMenuOpen={mobileMenuOpen}
-          onOpenMobileMenu={() => setMobileMenuOpen(true)}
-          onOpenProfile={() => setProfileModalOpen(true)}
-          onTriggerAiPlan={handleTriggerAiPlan}
-        />
+        <TopBar />
 
         <main
           id="main-content"
           tabIndex={-1}
           className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-7 focus:outline-none"
         >
-          {activeTab === 'routine' && (
-            <RoutineView
-              profile={workspace.profile}
-              airQuality={airQuality}
-              loadingAir={loadingAir}
-              airError={airError}
-              routines={routines}
-              completedIds={workspace.completedRoutineIds}
-              hasAiOverrides={workspace.hasAiOverrides}
-              impact={impact}
-              onToggleRoutine={workspace.toggleRoutine}
-              onAddCustomRoutine={workspace.addCustomRoutine}
-              onDeleteCustomRoutine={workspace.deleteCustomRoutine}
-              onResetAiRoutines={() => workspace.setAiRoutineOverrides(null)}
-              onSelectCity={handleSelectCity}
-              onRefreshAir={() => void fetchCityAirQuality(airQuality.city)}
-              onGoToAssistantPlan={handleTriggerAiPlan}
-            />
-          )}
+          {activeTab === 'routine' && <RoutineView />}
 
           {activeTab === 'indoor' && (
             <Suspense fallback={<ViewFallback />}>
-              <IndoorHacksView
-                airQuality={airQuality}
-                appliedHackIds={workspace.appliedHackIds}
-                onToggleHack={workspace.toggleHack}
-              />
+              <IndoorHacksView />
             </Suspense>
           )}
 
           {activeTab === 'swaps' && (
             <Suspense fallback={<ViewFallback />}>
-              <SwapsView
-                profile={workspace.profile}
-                adoptedSwapIds={workspace.adoptedSwapIds}
-                communityHouseholds={workspace.communityHouseholds}
-                impact={impact}
-                onToggleSwap={workspace.toggleSwap}
-                onChangeCommunityHouseholds={workspace.setCommunityHouseholds}
-              />
+              <SwapsView />
             </Suspense>
           )}
 
           {activeTab === 'assistant' && (
             <Suspense fallback={<ViewFallback />}>
-              <AssistantView
-                profile={workspace.profile}
-                airQuality={airQuality}
-                generatedPlan={generatedPlan}
-                onPlanGenerated={setGeneratedPlan}
-                onApplyPlanToRoutine={handleApplyAiRoutines}
-                autoGenerateSignal={autoGenerateSignal}
-              />
+              <AssistantView />
             </Suspense>
           )}
         </main>
@@ -182,14 +80,19 @@ export default function App() {
 
       {profileModalOpen && (
         <Suspense fallback={null}>
-          <ProfileModal
-            open={profileModalOpen}
-            profile={workspace.profile}
-            onClose={() => setProfileModalOpen(false)}
-            onSave={handleSaveProfile}
-          />
+          <ProfileModal />
         </Suspense>
       )}
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <ErrorBoundary>
+      <WorkspaceProvider>
+        <WorkspaceShell />
+      </WorkspaceProvider>
+    </ErrorBoundary>
   );
 }

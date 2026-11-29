@@ -3,7 +3,7 @@ export interface InlineSegment {
   value: string;
 }
 
-export interface MarkdownBlock {
+interface MarkdownBlock {
   type: 'blank' | 'heading' | 'bullet' | 'paragraph';
   segments: InlineSegment[];
 }

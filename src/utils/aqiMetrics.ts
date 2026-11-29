@@ -45,11 +45,10 @@ const BERKELEY_EARTH_PM25_PER_CIGARETTE = 22;
 const AQI_SCALE_MAX = 350;
 const TREND_DELTA_THRESHOLD = 12;
 
-/** Maps a US EPA AQI score to plain-language guidance and visual status tokens. */
-export function classifyAqi(aqi: number): AqiClassification {
-  const safeAqi = Math.max(0, Math.round(aqi));
-  if (safeAqi <= 50) {
-    return {
+const AQI_BANDS: ReadonlyArray<{ maxAqi: number; classification: AqiClassification }> = [
+  {
+    maxAqi: 50,
+    classification: {
       level: 'good',
       label: 'Good',
       shortGuidance: 'Air quality is clean. Standard ventilation and outdoor play are safe.',
@@ -58,10 +57,11 @@ export function classifyAqi(aqi: number): AqiClassification {
       textClass: 'text-emerald-700',
       surfaceClass: 'bg-emerald-50 border-emerald-200',
       barColor: '#15803D',
-    };
-  }
-  if (safeAqi <= 100) {
-    return {
+    },
+  },
+  {
+    maxAqi: 100,
+    classification: {
       level: 'moderate',
       label: 'Moderate',
       shortGuidance:
@@ -71,10 +71,11 @@ export function classifyAqi(aqi: number): AqiClassification {
       textClass: 'text-amber-700',
       surfaceClass: 'bg-amber-50 border-amber-200',
       barColor: '#A16207',
-    };
-  }
-  if (safeAqi <= 150) {
-    return {
+    },
+  },
+  {
+    maxAqi: 150,
+    classification: {
       level: 'sensitive',
       label: 'Unhealthy for Sensitive Groups',
       shortGuidance:
@@ -84,10 +85,11 @@ export function classifyAqi(aqi: number): AqiClassification {
       textClass: 'text-orange-700',
       surfaceClass: 'bg-orange-50 border-orange-200',
       barColor: '#C2410C',
-    };
-  }
-  if (safeAqi <= 200) {
-    return {
+    },
+  },
+  {
+    maxAqi: 200,
+    classification: {
       level: 'unhealthy',
       label: 'Unhealthy',
       shortGuidance:
@@ -97,10 +99,11 @@ export function classifyAqi(aqi: number): AqiClassification {
       textClass: 'text-red-700',
       surfaceClass: 'bg-red-50 border-red-200',
       barColor: '#DC2626',
-    };
-  }
-  if (safeAqi <= 300) {
-    return {
+    },
+  },
+  {
+    maxAqi: 300,
+    classification: {
       level: 'very_unhealthy',
       label: 'Very Unhealthy',
       shortGuidance:
@@ -110,19 +113,29 @@ export function classifyAqi(aqi: number): AqiClassification {
       textClass: 'text-rose-800',
       surfaceClass: 'bg-rose-50 border-rose-200',
       barColor: '#991B1B',
-    };
-  }
-  return {
-    level: 'hazardous',
-    label: 'Hazardous',
-    shortGuidance:
-      'Emergency smog conditions. Create a dedicated clean-air bedroom, run purifiers on high, and avoid all non-essential vehicle trips.',
-    maskAdvice: 'Tight-seal N95/P100 mandatory outdoors',
-    outdoorLimit: 'Stay indoors; postpone outdoor school sports',
-    textClass: 'text-purple-900',
-    surfaceClass: 'bg-purple-50 border-purple-200',
-    barColor: '#6B21A8',
-  };
+    },
+  },
+  {
+    maxAqi: Number.POSITIVE_INFINITY,
+    classification: {
+      level: 'hazardous',
+      label: 'Hazardous',
+      shortGuidance:
+        'Emergency smog conditions. Create a dedicated clean-air bedroom, run purifiers on high, and avoid all non-essential vehicle trips.',
+      maskAdvice: 'Tight-seal N95/P100 mandatory outdoors',
+      outdoorLimit: 'Stay indoors; postpone outdoor school sports',
+      textClass: 'text-purple-900',
+      surfaceClass: 'bg-purple-50 border-purple-200',
+      barColor: '#6B21A8',
+    },
+  },
+];
+
+/** Maps a US EPA AQI score to plain-language guidance and visual status tokens. */
+export function classifyAqi(aqi: number): AqiClassification {
+  const safeAqi = Math.max(0, Math.round(aqi));
+  const match = AQI_BANDS.find((band) => safeAqi <= band.maxAqi);
+  return (match ?? AQI_BANDS[AQI_BANDS.length - 1]).classification;
 }
 
 /** Finds the 3-hour lowest-PM2.5 ventilation trough and peak smog window. */

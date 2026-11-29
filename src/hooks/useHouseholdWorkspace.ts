@@ -20,7 +20,7 @@ const STORAGE_KEYS = {
   communityHouseholds: 'vayu_community_households_v1',
 } as const;
 
-export interface HouseholdWorkspaceState {
+interface HouseholdWorkspaceState {
   profile: HouseholdProfile;
   completedRoutineIds: string[];
   appliedHackIds: string[];

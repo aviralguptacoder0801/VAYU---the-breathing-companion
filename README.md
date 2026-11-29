@@ -17,11 +17,12 @@ src/
   App.tsx                     # Root workspace shell and tab routing
   types.ts                    # Shared domain types
   components/                 # Focused, accessible UI components
+  context/                    # Unified WorkspaceContext provider & state hook
   data/                       # City presets, indoor hacks, and sustainable swaps
-  hooks/                      # State persistence, telemetry, and Web Speech hooks
+  hooks/                      # State persistence, telemetry, chat, action-plan & speech hooks
   server/                     # Express app factory, Open-Meteo client, Gemini service
   services/                   # Typed frontend API client with runtime validation
-  utils/                      # Pure air-quality, routine, impact, triage, and guard modules
+  utils/                      # Pure air-quality, chart, routine, impact, triage & guard modules
 ```
 
 ## Environment Variables

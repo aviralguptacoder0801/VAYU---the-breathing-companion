@@ -1,14 +1,5 @@
 import { Menu, SlidersHorizontal, Sparkles } from 'lucide-react';
-import type { WorkspaceTab } from './Sidebar';
-
-interface TopBarProps {
-  activeTab: WorkspaceTab;
-  city: string;
-  mobileMenuOpen: boolean;
-  onOpenMobileMenu: () => void;
-  onOpenProfile: () => void;
-  onTriggerAiPlan: () => void;
-}
+import { useWorkspace, type WorkspaceTab } from '../context/WorkspaceContext';
 
 const TAB_TITLES: Record<WorkspaceTab, string> = {
   routine: "Today's Air & Routine",
@@ -24,20 +15,22 @@ const MOBILE_TAB_TITLES: Record<WorkspaceTab, string> = {
   assistant: 'Assistant',
 };
 
-export function TopBar({
-  activeTab,
-  city,
-  mobileMenuOpen,
-  onOpenMobileMenu,
-  onOpenProfile,
-  onTriggerAiPlan,
-}: TopBarProps) {
+export function TopBar() {
+  const {
+    activeTab,
+    airQuality,
+    mobileMenuOpen,
+    setMobileMenuOpen,
+    setProfileModalOpen,
+    triggerAiPlan,
+  } = useWorkspace();
+
   return (
     <header className="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
       <div className="flex items-center gap-2.5 min-w-0">
         <button
           type="button"
-          onClick={onOpenMobileMenu}
+          onClick={() => setMobileMenuOpen(true)}
           aria-label="Open navigation menu"
           aria-expanded={mobileMenuOpen}
           aria-controls="mobile-nav-drawer"
@@ -54,7 +47,7 @@ export function TopBar({
             /
           </span>
           <span className="hidden sm:inline text-slate-600 whitespace-nowrap shrink-0 truncate max-w-[160px]">
-            {city}
+            {airQuality.city}
           </span>
           <span className="hidden sm:inline text-slate-300" aria-hidden="true">
             /
@@ -71,7 +64,7 @@ export function TopBar({
       <div className="flex items-center gap-2.5 shrink-0">
         <button
           type="button"
-          onClick={onOpenProfile}
+          onClick={() => setProfileModalOpen(true)}
           className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-colors whitespace-nowrap shrink-0"
         >
           <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500" aria-hidden="true" />
@@ -79,7 +72,7 @@ export function TopBar({
         </button>
         <button
           type="button"
-          onClick={onTriggerAiPlan}
+          onClick={triggerAiPlan}
           className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors whitespace-nowrap shrink-0"
         >
           <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />

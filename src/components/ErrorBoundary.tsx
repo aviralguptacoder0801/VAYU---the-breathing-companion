@@ -9,58 +9,58 @@ interface ErrorBoundaryState {
   hasError: boolean;
 }
 
+/**
+ * Catches unexpected rendering or lazy-chunk failures across workspace views
+ * and presents an accessible recovery card instead of a blank viewport.
+ */
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  override state: ErrorBoundaryState = { hasError: false };
+  state: ErrorBoundaryState = { hasError: false };
 
   static getDerivedStateFromError(): ErrorBoundaryState {
     return { hasError: true };
   }
 
-  override componentDidCatch(_error: Error, _info: ErrorInfo) {
-    // Error captured by boundary; recovery UI displayed to user
+  componentDidCatch(_error: Error, _info: ErrorInfo): void {
+    // Error boundary isolates rendering failures cleanly within the recovery view.
   }
 
-  private handleReset = () => {
+  private handleReset = (): void => {
     this.setState({ hasError: false });
   };
 
-  override render() {
-    if (this.state.hasError) {
-      return (
-        <div role="alert" className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-6 space-y-4">
-            <div className="flex items-center gap-2.5 text-red-700">
-              <AlertTriangle className="w-5 h-5 shrink-0" aria-hidden="true" />
-              <h1 className="font-display text-lg font-semibold text-slate-900">
-                Something went wrong
-              </h1>
-            </div>
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Vayu hit an unexpected display error. Your saved household profile and health journal
-              remain safely stored in your browser.
-            </p>
-            <div className="flex items-center gap-2.5 pt-1">
-              <button
-                type="button"
-                onClick={this.handleReset}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors"
-              >
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-                Try Again
-              </button>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                className="px-4 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors"
-              >
-                Reload Page
-              </button>
-            </div>
-          </div>
-        </div>
-      );
+  render(): ReactNode {
+    if (!this.state.hasError) {
+      return this.props.children;
     }
 
-    return this.props.children;
+    return (
+      <div
+        role="alert"
+        className="min-h-screen flex items-center justify-center bg-slate-50 p-6 text-slate-900"
+      >
+        <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" aria-hidden="true" />
+            <div>
+              <h1 className="text-base font-semibold text-slate-900">
+                Something went wrong loading this view
+              </h1>
+              <p className="text-xs text-slate-600 mt-1 leading-relaxed">
+                Your household profile and saved routines are still stored safely on this device.
+                Try reloading the workspace below.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={this.handleReset}
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium text-white bg-teal-700 rounded-lg hover:bg-teal-800 transition-colors"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            Reload Workspace
+          </button>
+        </div>
+      </div>
+    );
   }
 }

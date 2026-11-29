@@ -1,18 +1,13 @@
 import { X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
-import { CITY_PRESETS } from '../data/presets';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { findCityPreset } from '../data/presets';
 import type { HouseholdProfile } from '../types';
 import { validateProfile } from '../utils/airQuality';
 import { ProfileFormFields } from './ProfileFormFields';
 
-interface ProfileModalProps {
-  open: boolean;
-  profile: HouseholdProfile;
-  onClose: () => void;
-  onSave: (updated: HouseholdProfile) => void;
-}
-
-export function ProfileModal({ open, profile, onClose, onSave }: ProfileModalProps) {
+export function ProfileModal() {
+  const { profileModalOpen, setProfileModalOpen, profile, saveProfile } = useWorkspace();
   const [draft, setDraft] = useState<HouseholdProfile>(profile);
   const [sizeInput, setSizeInput] = useState<string>(String(profile.householdSize));
   const [error, setError] = useState<string | null>(null);
@@ -20,8 +15,12 @@ export function ProfileModal({ open, profile, onClose, onSave }: ProfileModalPro
   const cityInputRef = useRef<HTMLInputElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
+  const onClose = useCallback(() => {
+    setProfileModalOpen(false);
+  }, [setProfileModalOpen]);
+
   useEffect(() => {
-    if (!open) return;
+    if (!profileModalOpen) return;
     previousFocusRef.current =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setDraft(profile);
@@ -61,12 +60,12 @@ export function ProfileModal({ open, profile, onClose, onSave }: ProfileModalPro
       window.removeEventListener('keydown', handleKeyDown);
       previousFocusRef.current?.focus();
     };
-  }, [open, profile, onClose]);
+  }, [profileModalOpen, profile, onClose]);
 
-  if (!open) return null;
+  if (!profileModalOpen) return null;
 
   const handleSelectPresetCity = (cityName: string) => {
-    const preset = CITY_PRESETS.find((c) => c.city === cityName);
+    const preset = findCityPreset(cityName);
     if (!preset) return;
     setDraft((prev) => ({
       ...prev,
@@ -90,7 +89,7 @@ export function ProfileModal({ open, profile, onClose, onSave }: ProfileModalPro
       setError(validationError);
       return;
     }
-    onSave({
+    saveProfile({
       ...candidate,
       city: candidate.city.trim(),
       country: candidate.country.trim(),

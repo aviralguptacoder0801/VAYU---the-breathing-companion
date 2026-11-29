@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CITY_PRESETS } from '../data/presets';
+import { CITY_PRESETS, findCityPreset } from '../data/presets';
 import { fetchAirQualityByCity } from '../services/api';
 import type { AirQualityData } from '../types';
 
@@ -10,7 +10,7 @@ export interface ResolvedCityMetadata {
   longitude?: number;
 }
 
-export interface UseAirQualityResult {
+interface UseAirQualityResult {
   airQuality: AirQualityData;
   loadingAir: boolean;
   airError: string | null;
@@ -26,7 +26,7 @@ export function useAirQuality(
   onLocationResolved: (location: ResolvedCityMetadata) => void
 ): UseAirQualityResult {
   const [airQuality, setAirQuality] = useState<AirQualityData>(() => {
-    const match = CITY_PRESETS.find((p) => p.city.toLowerCase() === initialCity.toLowerCase());
+    const match = findCityPreset(initialCity);
     return match ? match.fallbackAir : CITY_PRESETS[0].fallbackAir;
   });
   const [loadingAir, setLoadingAir] = useState(false);
@@ -62,7 +62,7 @@ export function useAirQuality(
       if (err instanceof DOMException && err.name === 'AbortError') {
         return;
       }
-      const preset = CITY_PRESETS.find((p) => p.city.toLowerCase() === cityName.toLowerCase());
+      const preset = findCityPreset(cityName);
       if (preset) {
         setAirQuality(preset.fallbackAir);
         onLocationResolvedRef.current({

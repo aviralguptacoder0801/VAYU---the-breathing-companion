@@ -193,3 +193,9 @@ export const CITY_PRESETS: CityPreset[] = [
     },
   },
 ];
+
+/** Finds a featured winter-smog city preset by case-insensitive city name. */
+export function findCityPreset(cityName: string): CityPreset | undefined {
+  const normalized = cityName.trim().toLowerCase();
+  return CITY_PRESETS.find((preset) => preset.city.toLowerCase() === normalized);
+}

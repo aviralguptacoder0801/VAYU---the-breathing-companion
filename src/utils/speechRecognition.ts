@@ -1,14 +1,14 @@
-export interface SpeechRecognitionAlternativeLike {
+interface SpeechRecognitionAlternativeLike {
   transcript: string;
 }
 
-export interface SpeechRecognitionResultLike {
+interface SpeechRecognitionResultLike {
   isFinal: boolean;
   length: number;
   [index: number]: SpeechRecognitionAlternativeLike;
 }
 
-export interface SpeechRecognitionResultListLike {
+interface SpeechRecognitionResultListLike {
   length: number;
   [index: number]: SpeechRecognitionResultLike;
 }
